@@ -1,0 +1,49 @@
+name: BWM-XMD-GO-V2 Auto-Reconnect
+
+on:
+  schedule:
+    - cron: '0 */5 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: bwm-xmd-bot
+  cancel-in-progress: true
+
+jobs:
+  run-bwm-xmd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Write config.env from Secrets
+        run: |
+          cat <<EOF > config.env
+          OWNER_NUMBER=${{ secrets.OWNER_NUMBER }}
+          SESSION=${{ secrets.SESSION }}
+          DEVICE_MODE=${{ vars.DEVICE_MODE || 'Android' }}
+          EOF
+
+      - name: Start Bot & Auto-Reconnect Loop
+        env:
+          OWNER_NUMBER: ${{ secrets.OWNER_NUMBER }}
+          SESSION: ${{ secrets.SESSION }}
+          DEVICE_MODE: ${{ vars.DEVICE_MODE || 'Android' }}
+        run: |
+          while true; do
+            echo "[$(date)] Starting BWM-XMD-GO-V2..."
+            npm start || true
+            echo "[$(date)] Bot disconnected or stopped. Reconnecting in 20 seconds..."
+            sleep 20
+          done
